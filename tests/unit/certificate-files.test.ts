@@ -1,7 +1,8 @@
 /** Lectura del certificado digital: los formatos que entregan las certificadoras siguen abriendo y un archivo hostil no bloquea el servidor. */
 import forge from "node-forge";
 import { describe, expect, it } from "vitest";
-import { loadPfx, normalizeCertificateFile } from "@/lib/sunat/certificate";
+import { SPECIAL_PASSWORD_MESSAGE, SpecialPasswordError, loadPfx, normalizeCertificateFile } from "@/lib/sunat/certificate";
+import { OPENSSL_PASSWORD, aes, aesLlave, pemCifrado, tresDes } from "../support/cert-openssl";
 
 const keys = forge.pki.rsa.generateKeyPair(2048);
 const cert = forge.pki.createCertificate();
@@ -32,6 +33,39 @@ describe("formatos de certificado admitidos", () => {
     const crlf = plain.replace(/\r?\n/g, "\r\n");
     const fingerprints = [plain, encrypted, annotated, crlf].map((pem) => read(Buffer.from(pem), "c.pem").fingerprint);
     expect(new Set(fingerprints).size).toBe(1);
+  });
+});
+
+describe("clave con tildes o «ñ»", () => {
+  const cases = [["aes.pfx", aes], ["llave-aes.pfx", aesLlave], ["cifrado.pem", pemCifrado]] as const;
+
+  it.each(cases)("%s con la clave correcta explica que hay que exportarlo sin esos caracteres", (name, file) => {
+    expect(() => read(file(), name, OPENSSL_PASSWORD)).toThrow(SpecialPasswordError);
+    expect(() => read(file(), name, OPENSSL_PASSWORD)).toThrow(SPECIAL_PASSWORD_MESSAGE);
+  });
+  it("el mensaje dice la causa y qué hacer, en palabras del negocio", () => {
+    for (const piece of ["tildes", "«ñ»", "Exporte el certificado", "letras sin tilde", "vuelva a subirlo", "bien la clave"]) expect(SPECIAL_PASSWORD_MESSAGE).toContain(piece);
+  });
+  it("con el cifrado antiguo 3DES la clave con tildes sí abre, sin ningún aviso", () => {
+    expect(read(tresDes(), "tres-des.pfx", OPENSSL_PASSWORD).rucInSubject).toBe("20100070970");
+  });
+  it.each([["aes.pfx", aes], ["tres-des.pfx", tresDes]] as const)("%s: una clave con «ñ» mal escrita no culpa a los caracteres", (name, file) => {
+    // El control de integridad distingue la clave equivocada de la limitación
+    expect(() => read(file(), name, "Ñoño9999")).toThrow(/MAC could not be verified/);
+  });
+  it.each(cases)("%s: una clave simple equivocada sigue siendo un error de contraseña, no de caracteres", (name, file) => {
+    let error: unknown;
+    try { read(file(), name, "mala1234"); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(SpecialPasswordError);
+  });
+  it("un archivo dañado con una clave con tildes no se confunde con la limitación", () => {
+    expect(() => read(Buffer.from("esto no es un certificado"), "roto.pfx", OPENSSL_PASSWORD)).not.toThrow(SpecialPasswordError);
+    expect(() => read(Buffer.from("esto no es un certificado"), "roto.pfx", OPENSSL_PASSWORD)).toThrow();
+  });
+  it("un PEM con la llave sin cifrar admite cualquier clave", () => {
+    const plain = `${certPem}\n${forge.pki.privateKeyToPem(keys.privateKey)}`;
+    expect(read(Buffer.from(plain), "c.pem", OPENSSL_PASSWORD).rucInSubject).toBe("20100070970");
   });
 });
 

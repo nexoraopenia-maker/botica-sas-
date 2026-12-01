@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Tx } from "@/lib/db";
 import { platformDb } from "@/lib/db";
 import { open, seal, secretAad } from "@/lib/crypto/envelope";
-import { loadPfx, type LoadedCertificate } from "@/lib/sunat/certificate";
+import { loadPfx, SpecialPasswordError, type LoadedCertificate } from "@/lib/sunat/certificate";
 import { DomainError } from "@/lib/result";
 
 /** "MODDATOS" → "MO••••OS": identifica cuál se configuró sin exponerlo. */
@@ -28,7 +28,8 @@ export function inspectCertificate(pfx: Buffer, password: string, tenantRuc: str
   let cert: LoadedCertificate;
   try {
     cert = loadPfx(pfx, password);
-  } catch {
+  } catch (err) {
+    if (err instanceof SpecialPasswordError) throw new DomainError("CERT_PASSWORD_CHARS", err.message);
     throw new DomainError("CERT_INVALID", "No se pudo abrir el certificado: archivo dañado o contraseña incorrecta.");
   }
   const now = new Date();

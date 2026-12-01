@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import forge from "node-forge";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { makeTestPfx } from "../support/cert";
+import { OPENSSL_PASSWORD, aes, pemCifrado } from "../support/cert-openssl";
 
 Object.assign(process.env, {
   DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://x@localhost/x",
@@ -67,6 +68,18 @@ describe("Credenciales SUNAT cifradas (PostgreSQL)", async () => {
     await expect(sunat.uploadCertificate(ctx, new File([new Uint8Array(makeTestPfx("20100070970", "x"))], "otro.pfx"), "x")).rejects.toMatchObject({ code: "CERT_RUC_MISMATCH" });
     const active = await db.tenantSecret.count({ where: { tenant_id: T, kind: "CERTIFICATE_PFX", is_active: true } });
     expect(active).toBe(1); // las versiones anteriores quedan rotadas
+  });
+
+  it("con tildes o «ñ» en la clave de un certificado AES explica qué hacer y no guarda nada", async () => {
+    const secrets = () => db.tenantSecret.count({ where: { tenant_id: T, kind: "CERTIFICATE_PFX" } });
+    const before = await secrets();
+    for (const [name, file] of [["certificado.pfx", aes()], ["certificado.pem", pemCifrado()]] as const) {
+      await expect(sunat.uploadCertificate(ctx, new File([new Uint8Array(file)], name), OPENSSL_PASSWORD)).rejects.toMatchObject({
+        code: "CERT_PASSWORD_CHARS", message: expect.stringContaining("Exporte el certificado con una clave que use solo letras sin tilde"),
+      });
+    }
+    await expect(sunat.uploadCertificate(ctx, new File([new Uint8Array(aes())], "certificado.pfx"), "mala1234")).rejects.toMatchObject({ code: "CERT_INVALID" });
+    expect(await secrets()).toBe(before);
   });
 
   it("no permite producción sin prueba beta aprobada; beta siempre permitido", async () => {

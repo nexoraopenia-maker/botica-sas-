@@ -3,7 +3,7 @@ import { z } from "zod";
 import { platformDb, type TenantDbContext } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/result";
-import { normalizeCertificateFile } from "@/lib/sunat/certificate";
+import { normalizeCertificateFile, SpecialPasswordError } from "@/lib/sunat/certificate";
 import { storeCertificate, storeSolCredentials, type CertificateCheck } from "@/lib/platform/tenant-secrets";
 import { runSunatBetaTest } from "@/lib/platform/onboarding";
 import type { SunatOutcome } from "@/lib/sunat/errors";
@@ -94,7 +94,8 @@ export async function uploadCertificate(ctx: TenantDbContext, file: File, passwo
     // Copia: con un .pfx la normalización devuelve el mismo búfer, y `raw` se borra abajo
     pfx = Buffer.from(normalizeCertificateFile(raw, file.name, password));
   } catch (err) {
-    throw new DomainError("CERT_INVALID", err instanceof Error ? err.message : "No se pudo leer el certificado.");
+    const code = err instanceof SpecialPasswordError ? "CERT_PASSWORD_CHARS" : "CERT_INVALID";
+    throw new DomainError(code, err instanceof Error ? err.message : "No se pudo leer el certificado.");
   } finally {
     raw.fill(0);
   }

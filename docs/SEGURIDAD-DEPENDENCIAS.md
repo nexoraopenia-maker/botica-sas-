@@ -45,7 +45,9 @@ Revisar al actualizar Prisma. Si Prisma no lo corrige y una política exige cero
 
 ## Limitación conocida del certificado
 
-Un .pfx con cifrado moderno (AES) cuya contraseña tiene tildes o «ñ» no se abre: ocurría ya con 1.4.0 y sigue en 1.4.4. Con 3DES sí abre. Si un negocio no puede cargar su certificado y la contraseña es correcta, pida exportarlo con una contraseña sin esos caracteres.
+Un certificado con cifrado moderno (AES), sea .pfx o PEM con la llave cifrada, no se abre si su contraseña tiene tildes o «ñ»: ocurría ya con 1.4.0 y sigue en 1.4.4. Un .pfx con 3DES y un PEM con la llave sin cifrar sí abren.
+
+La carga lo detecta (`CERT_PASSWORD_CHARS`) y pide exportar el certificado con una contraseña sin esos caracteres. En un .pfx, una contraseña mal escrita sigue dando el mensaje de contraseña incorrecta, porque el control de integridad la distingue. En un PEM cifrado no se pueden distinguir los dos casos y el mensaje pide revisar también lo escrito.
 
 ## Cómo volver a revisar
 
