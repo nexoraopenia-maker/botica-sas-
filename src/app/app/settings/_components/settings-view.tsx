@@ -28,7 +28,7 @@ type Tab = "branches" | "series" | "sunat" | "users" | "alerts";
 const DOC_LABEL: Record<DocType, string> = { FACTURA: "Factura", BOLETA: "Boleta", NOTA_CREDITO: "Nota de crédito", NOTA_DEBITO: "Nota de débito" };
 const DOC_HINT: Record<DocType, string> = { FACTURA: "F002", BOLETA: "B002", NOTA_CREDITO: "FC02 / BC02", NOTA_DEBITO: "FD02 / BD02" };
 const ALERT_INFO: Record<AlertRuleView["kind"], { title: string; text: string; unit: string | null }> = {
-  BATCH_EXPIRY: { title: "Caducidad de lotes", text: "Avisa cuando un lote con stock entra en cada umbral de días antes de vencer (0 = vencido).", unit: "días antes del vencimiento" },
+  BATCH_EXPIRY: { title: "Vencimiento de lotes", text: "Avisa cuando un lote con stock entra en cada umbral de días antes de vencer (0 = vencido).", unit: "días antes del vencimiento" },
   LOW_STOCK: { title: "Stock mínimo", text: "Avisa (una vez por semana) cuando el stock vendible de un producto llega a su mínimo configurado.", unit: null },
   VACCINE_DUE: { title: "Recordatorios de vacunas", text: "Recuerda al propietario la próxima vacuna de su mascota.", unit: "días antes de la fecha (0 = el mismo día)" },
   CERTIFICATE_EXPIRY: { title: "Certificado digital", text: "Avisa antes de que venza el certificado con el que se firman los comprobantes.", unit: "días antes del vencimiento" },

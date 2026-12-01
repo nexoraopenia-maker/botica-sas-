@@ -2,10 +2,11 @@ import Link from "next/link";
 import { requireTenant } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { loadExpiryOverview } from "@/lib/inventory/expiry";
+import { D } from "@/lib/money";
 import { EmptyState, PageHeader, Panel, StatCard, soles } from "../../_components/ui";
 import { WasteButton } from "./waste-button";
 
-export const metadata = { title: "Caducidad por lote" };
+export const metadata = { title: "Vencimientos por lote" };
 
 const LABEL: Record<string, [string, string]> = {
   EXPIRED: ["Vencido", "red"], D7: ["≤ 7 días", "red"], D15: ["≤ 15 días", "amber"], D30: ["≤ 30 días", "amber"],
@@ -24,7 +25,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Caducidad por lote" subtitle="Lotes vencidos y próximos a vencer, y las mermas registradas. Los vencidos están bloqueados para la venta."
+      <PageHeader title="Vencimientos por lote" subtitle="Lotes vencidos y próximos a vencer, y las mermas registradas. Los vencidos están bloqueados para la venta."
         actions={<Link href="/app/inventory" className="app-btn">← Productos</Link>} />
       <div className="app-stats">
         <StatCard label="Lotes vencidos" value={String(o.expired.lots)} hint={o.expired.lots ? `${soles(o.expired.value)} al costo` : "Ninguno con stock"} icon="alert" tone={o.expired.lots ? "red" : "green"} />
@@ -57,14 +58,14 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
                   <td data-label="Lote">{r.lot_code}</td>
                   <td data-label="Vence">{r.expiry_date.toISOString().slice(0, 10)}</td>
                   <td data-label="Estado"><span className={`app-pill ${tone}`}>{label}</span></td>
-                  <td data-label="Stock" className="num">{r.stock}</td>
+                  <td data-label="Stock" className="num">{D(r.stock).toString()}</td>
                   <td data-label="Valor" className="num">{soles(r.stock_value)}</td>
-                  <td data-label="Acción sugerida">{r.bucket === "EXPIRED" ? "Registrar merma o devolver al proveedor" : r.days_to_expiry <= 30 ? "Venda primero (FEFO), promocione o devuelva al proveedor" : r.days_to_expiry <= 60 ? "Promoción o exhibición preferente" : "Monitorear"}</td>
+                  <td data-label="Acción sugerida">{r.bucket === "EXPIRED" ? "Registrar merma o devolver al proveedor" : r.days_to_expiry <= 30 ? "Venda primero este lote, promociónelo o devuélvalo al proveedor" : r.days_to_expiry <= 60 ? "Promoción o exhibición preferente" : "Monitorear"}</td>
                   {canWaste && (
                     <td data-label="">
                       {r.is_controlled && !canControlled
                         ? <span className="app-muted">Solo el químico farmacéutico</span>
-                        : <WasteButton batchId={r.batch_id} product={r.product_name} lot={r.lot_code} stock={r.stock} expired={r.bucket === "EXPIRED"} controlled={r.is_controlled} />}
+                        : <WasteButton batchId={r.batch_id} product={r.product_name} lot={r.lot_code} stock={D(r.stock).toString()} expired={r.bucket === "EXPIRED"} controlled={r.is_controlled} />}
                     </td>
                   )}
                 </tr>
@@ -86,7 +87,7 @@ export default async function ExpiryPage({ searchParams }: { searchParams: Promi
                 <td data-label="Fecha">{when(w.created_at)}</td>
                 <td data-label="Producto"><strong>{w.product}</strong></td>
                 <td data-label="Lote">{w.lot ?? "—"}</td>
-                <td data-label="Cantidad" className="num">{w.quantity}</td>
+                <td data-label="Cantidad" className="num">{D(w.quantity).toString()}</td>
                 <td data-label="Costo" className="num">{soles(w.value)}</td>
                 <td data-label="Motivo">{w.note ?? "—"}</td>
                 <td data-label="Registró">{w.user ?? "—"}</td>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { sunatStatus } from "@/lib/sunat/status";
 import { hasPermission } from "@/lib/auth/permissions";
 import { loadCreditNoteContext } from "@/lib/sunat/credit-note";
 import { EmptyState, PageHeader, Panel, soles } from "../../../_components/ui";
@@ -10,7 +11,6 @@ export const metadata = { title: "Nueva nota de crédito" };
 // La firma y el envío a SUNAT corren tras responder (after) dentro de la misma función
 export const maxDuration = 60;
 
-const STATUS: Record<string, string> = { ACEPTADO: "Aceptada", ACEPTADO_CON_OBS: "Aceptada con observaciones", RECHAZADO: "Rechazada por SUNAT", PENDIENTE: "Pendiente", ENVIANDO: "Enviando", ERROR_REINTENTABLE: "Reintentando" };
 
 export default async function CreditNotePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -35,7 +35,7 @@ export default async function CreditNotePage({ params }: { params: Promise<{ id:
         <>
           <Panel title="Notas anteriores">
             <div className="app-table-wrap"><table className="app-table"><tbody>{data.priorNotes.map((n) => (
-              <tr key={n.label}><td><strong>{n.label}</strong></td><td>{STATUS[n.status] ?? n.status}</td><td className="num">{soles(n.total)}</td></tr>
+              <tr key={n.label}><td><strong>{n.label}</strong></td><td>{sunatStatus(n.status).label}</td><td className="num">{soles(n.total)}</td></tr>
             ))}</tbody></table></div>
           </Panel>
           <div style={{ height: 16 }} />

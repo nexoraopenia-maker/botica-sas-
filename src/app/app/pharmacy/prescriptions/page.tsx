@@ -22,7 +22,7 @@ export default async function PrescriptionsPage({ searchParams }: { searchParams
   const canManage = hasPermission(ctx.permissions, "settings.manage");
   return (
     <>
-      <PageHeader title="Recetas" subtitle="Recetas validadas por el químico farmacéutico" />
+      <PageHeader title="Recetas" subtitle="Registre y valide la receta antes de dispensar. Las retenidas y especiales se usan una sola vez." />
       {branch && isQf && (
         <>
           <Panel title="Validar receta"><NewPrescription branchId={branch.id} initialKind={nueva === "controlada" ? "SPECIAL" : "SIMPLE"} /></Panel>
@@ -30,7 +30,7 @@ export default async function PrescriptionsPage({ searchParams }: { searchParams
         </>
       )}
       {branch && !isQf && (
-        <p className="set-msg bad" role="status" style={{ marginBottom: 16 }}>
+        <p className="set-msg warn" role="status" style={{ marginBottom: 16 }}>
           Solo un químico farmacéutico registrado en la sucursal puede validar recetas.{canManage ? " Regístrelo a continuación." : " Pida al administrador que lo registre."}
         </p>
       )}
@@ -59,7 +59,7 @@ export default async function PrescriptionsPage({ searchParams }: { searchParams
                 <td data-label="Prescriptor">{r.prescriber_name}<span className="app-sub">Colegiatura {r.prescriber_cmp}{r.prescriber_doc ? ` · DNI ${r.prescriber_doc}` : ""}</span></td>
                 <td data-label="Tipo"><span className={`app-pill ${r.kind === "SPECIAL" ? "red" : r.kind === "RETAINED" ? "amber" : "gray"}`}>{KIND[r.kind]}</span></td>
                 <td data-label="Emitida">{r.issued_at.toISOString().slice(0, 10)}</td>
-                <td data-label="Estado">{r.dispensed_at ? <span className="app-pill green">Dispensada</span> : <span className="app-pill blue">Vigente</span>}</td>
+                <td data-label="Estado">{r.dispensed_at ? <span className="app-pill green">Dispensada</span> : <span className="app-pill blue">Sin dispensar</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>

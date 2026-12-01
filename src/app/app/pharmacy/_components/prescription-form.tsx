@@ -29,7 +29,7 @@ export function PrescriptionForm({ branchId, kind, patientDefault = "", submitLa
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (controlled && !/^\d{8}$/.test(prescriberDoc)) return setError("Ingrese el DNI del médico (8 dígitos).");
+    if (controlled && !/^\d{8}$/.test(prescriberDoc)) return setError("Ingrese el DNI del prescriptor (8 dígitos).");
     if (!/^\d{3,6}$/.test(prescriberCmp)) return setError("Ingrese el N° de colegiatura (3 a 6 dígitos).");
     start(async () => {
       const res = await registerPrescriptionAction({
@@ -43,7 +43,7 @@ export function PrescriptionForm({ branchId, kind, patientDefault = "", submitLa
 
   return (
     <form onSubmit={submit} className="set-form rx-form">
-      <label className="set-field"><span>DNI del médico {controlled && "*"}</span>
+      <label className="set-field"><span>DNI del prescriptor {controlled && "*"}</span>
         <input inputMode="numeric" maxLength={8} value={prescriberDoc} required={controlled} autoFocus onChange={(e) => setPrescriberDoc(e.target.value.replace(/\D/g, ""))} /></label>
       <label className="set-field"><span>N° de colegiatura *</span>
         <input inputMode="numeric" maxLength={6} value={prescriberCmp} required onChange={(e) => setPrescriberCmp(e.target.value.replace(/\D/g, ""))} /></label>

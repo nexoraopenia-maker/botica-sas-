@@ -58,7 +58,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
         <header className="app-topbar">
           <div className="app-topbar-title">
             <strong>{tenantName}</strong>
-            {tenant.sunat_env === "BETA" && <span className="app-pill amber" title="Los comprobantes se envían al ambiente de pruebas de SUNAT">SUNAT beta</span>}
+            {tenant.sunat_env === "BETA" && <span className="app-pill amber" title="Los comprobantes se envían al ambiente de pruebas de SUNAT: no tienen validez tributaria">SUNAT en pruebas</span>}
           </div>
           <div className="app-topbar-right">
             <span className="app-bell" title={`${unread} notificaciones sin leer`}>

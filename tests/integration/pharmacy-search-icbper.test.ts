@@ -18,6 +18,7 @@ describe("Búsqueda farmacológica, ICBPER y precios con stock (PostgreSQL)", as
   const { loadPosContext } = await import("@/lib/inventory/pos-catalog");
   const { createProduct } = await import("@/lib/inventory/products");
   const dig = await import("@/lib/reports/digemid");
+  const { findAlternatives, isOutOfStock } = await import("@/lib/pharmacy/substitutes");
   const db = platformDb();
   const ruc = () => `20${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
   const sale = (items: unknown[], amount: string, key = randomUUID()) =>
@@ -58,6 +59,17 @@ describe("Búsqueda farmacológica, ICBPER y precios con stock (PostgreSQL)", as
     const marca = pos!.products.find((p) => p.id === MARCA)!;
     expect(marca).toMatchObject({ dci: "Paracetamol", concentration: "500 mg", pharmaceuticalForm: "Tableta", therapeuticAction: "Analgésico", pharmaceuticalKind: "BRAND", icbper: false });
     expect(pos!.products.find((p) => p.id === BOLSA)!.icbper).toBe(true);
+  });
+
+  it("con el catálogo real, un medicamento sin stock vendible ofrece equivalentes con stock", async () => {
+    const pos = await loadPosContext({ ...ctx, branchIds: [] });
+    const by = (id: string) => pos!.products.find((p) => p.id === id)!;
+    expect(findAlternatives(by(MARCA), pos!.products).equivalents.map((s) => s.product.id)).toEqual([GENERICO]);
+    // Lo vencido y lo que está en cuarentena cuenta como agotado: no se ofrece ni se puede vender
+    expect(isOutOfStock(by(VENCIDO))).toBe(true);
+    expect(isOutOfStock(by(CUARENTENA))).toBe(true);
+    const agotada = { ...by(MARCA), available: "0" };
+    expect(findAlternatives(agotada, pos!.products).equivalents.map((s) => s.product.available)).toEqual([by(GENERICO).available]);
   });
 
   it("una bolsa suma ICBPER al total, lo muestra aparte del IGV y lo guarda por línea", async () => {

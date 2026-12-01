@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { withTenant } from "@/lib/db";
 import { limaNow } from "@/lib/time";
 import { quickActionsFor } from "@/lib/modules/registry";
+import { sunatStatus } from "@/lib/sunat/status";
 import { EmptyState, PageHeader, Panel, StatCard, soles } from "./_components/ui";
 import { Icon, type IconName } from "./_components/icons";
 
@@ -18,19 +19,11 @@ interface Summary {
   low_stock: number;
   sunat_pending: number;
   sunat_rejected: number;
+  credits_today: string;
+  credits_month: string;
   vaccines_7: number;
 }
 
-const STATUS: Record<string, { label: string; tone: string }> = {
-  PENDIENTE: { label: "Pendiente", tone: "amber" },
-  ENVIANDO: { label: "Enviando", tone: "amber" },
-  ACEPTADO: { label: "Aceptado", tone: "green" },
-  ACEPTADO_CON_OBS: { label: "Aceptado c/obs.", tone: "green" },
-  RECHAZADO: { label: "Rechazado", tone: "red" },
-  ERROR_REINTENTABLE: { label: "Reintentando", tone: "amber" },
-  ANULACION_PENDIENTE: { label: "Anulando", tone: "amber" },
-  ANULADO: { label: "Anulado", tone: "gray" },
-};
 const DOC_LABEL: Record<string, string> = { FACTURA: "Factura", BOLETA: "Boleta", NOTA_CREDITO: "Nota de crédito", NOTA_DEBITO: "Nota de débito" };
 
 function greeting(): string {
@@ -66,8 +59,10 @@ export default async function Dashboard() {
         (SELECT count(*) FROM app.v_batch_expiry WHERE days_to_expiry BETWEEN 0 AND 30)::int AS expiring_30,
         (SELECT count(*) FROM app.v_batch_expiry WHERE days_to_expiry < 0)::int AS expired,
         (SELECT count(*) FROM stock WHERE min_stock > 0 AND available <= min_stock)::int AS low_stock,
-        (SELECT count(*) FROM documents WHERE status IN ('PENDIENTE', 'ENVIANDO', 'ERROR_REINTENTABLE'))::int AS sunat_pending,
-        (SELECT count(*) FROM documents WHERE status = 'RECHAZADO' AND created_at > now() - interval '30 days')::int AS sunat_rejected,
+        (SELECT count(*) FROM documents WHERE status IN ('PENDIENTE', 'ENVIANDO', 'ERROR_REINTENTABLE', 'ANULACION_PENDIENTE') AND deleted_at IS NULL)::int AS sunat_pending,
+        (SELECT count(*) FROM documents WHERE status = 'RECHAZADO' AND deleted_at IS NULL)::int AS sunat_rejected,
+        coalesce((SELECT sum(total) FROM documents WHERE doc_type = 'NOTA_CREDITO' AND status NOT IN ('RECHAZADO', 'ANULADO') AND deleted_at IS NULL AND issue_date = app.lima_today()), 0)::text AS credits_today,
+        coalesce((SELECT sum(total) FROM documents WHERE doc_type = 'NOTA_CREDITO' AND status NOT IN ('RECHAZADO', 'ANULADO') AND deleted_at IS NULL AND issue_date >= date_trunc('month', app.lima_today())::date), 0)::text AS credits_month,
         (SELECT count(*) FROM (
            SELECT DISTINCT ON (pet_id, vaccine_id) next_due_at FROM pet_vaccinations
             WHERE deleted_at IS NULL ORDER BY pet_id, vaccine_id, applied_at DESC
@@ -97,6 +92,8 @@ export default async function Dashboard() {
   ];
 
   const lineActions = quickActionsFor(ctx.businessLines, ctx.modules, can);
+  // Las ventas son boletas y facturas; las devoluciones se muestran aparte para que el número no engañe
+  const salesHint = (docs: number, credits: string) => `${docs} boleta${docs === 1 ? "" : "s"} y factura${docs === 1 ? "" : "s"}${Number(credits) > 0 ? ` · devoluciones ${soles(credits)}` : ""}`;
 
   return (
     <>
@@ -117,11 +114,13 @@ export default async function Dashboard() {
       )}
 
       <div className="app-stats">
-        <StatCard label="Ventas de hoy" value={soles(summary.sales_today)} hint={`${summary.docs_today} comprobantes`} icon="trend" tone="green" href="/app/documents" />
-        <StatCard label="Ventas del mes" value={soles(summary.sales_month)} hint={`${summary.docs_month} comprobantes`} icon="chart" tone="blue" href="/app/documents" />
+        <StatCard label="Ventas de hoy" value={soles(summary.sales_today)} hint={salesHint(summary.docs_today, summary.credits_today)} icon="trend" tone="green" href="/app/documents" />
+        <StatCard label="Ventas del mes" value={soles(summary.sales_month)} hint={salesHint(summary.docs_month, summary.credits_month)} icon="chart" tone="blue" href="/app/documents" />
         <StatCard label="Lotes por vencer (30 días)" value={String(summary.expiring_30)} hint={summary.expired ? `${summary.expired} vencidos con stock` : "Sin lotes vencidos"} icon="clock" tone={summary.expired ? "red" : "amber"} href="/app/inventory/expiry" />
         <StatCard label="Productos con stock bajo" value={String(summary.low_stock)} hint={`${summary.products} productos activos`} icon="box" tone={summary.low_stock ? "amber" : "violet"} href="/app/inventory" />
-        <StatCard label="Comprobantes SUNAT pendientes" value={String(summary.sunat_pending)} hint={summary.sunat_rejected ? `${summary.sunat_rejected} rechazados (30 días)` : "Sin rechazos en 30 días"} icon="receipt" tone={summary.sunat_rejected ? "red" : "blue"} href="/app/documents" />
+        <StatCard label="Por confirmar en SUNAT" value={String(summary.sunat_pending)} icon="receipt" tone={summary.sunat_rejected ? "red" : summary.sunat_pending ? "amber" : "green"}
+          hint={summary.sunat_rejected ? `Además, ${summary.sunat_rejected} rechazado${summary.sunat_rejected === 1 ? "" : "s"} por revisar` : summary.sunat_pending ? "Ya emitidos: falta la respuesta" : "Todo respondido por SUNAT"}
+          href={`/app/documents?estado=${summary.sunat_rejected ? "rechazado" : "por_confirmar"}`} />
         {vet && <StatCard label="Vacunas próximos 7 días" value={String(summary.vaccines_7)} hint="Recordatorios automáticos activos" icon="syringe" tone="violet" href="/app/vet/vaccines" />}
       </div>
 
@@ -135,14 +134,14 @@ export default async function Dashboard() {
                 <thead><tr><th>Comprobante</th><th>Cliente</th><th>Fecha</th><th className="num">Total</th><th>SUNAT</th></tr></thead>
                 <tbody>
                   {recent.map((d) => {
-                    const st = STATUS[d.status] ?? { label: d.status, tone: "gray" };
+                    const st = sunatStatus(d.status);
                     return (
                       <tr key={d.id}>
                         <td data-label="Comprobante"><strong>{d.series}-{d.number}</strong><span className="app-sub">{DOC_LABEL[d.doc_type]}</span></td>
                         <td data-label="Cliente">{d.customer_name}</td>
                         <td data-label="Fecha">{d.issue_date.toISOString().slice(0, 10)}</td>
                         <td data-label="Total" className="num">{soles(d.total)}</td>
-                        <td data-label="SUNAT"><span className={`app-pill ${st.tone}`}>{st.label}</span></td>
+                        <td data-label="SUNAT"><span className={`app-pill ${st.tone}`} title={st.hint}>{st.label}</span></td>
                       </tr>
                     );
                   })}
@@ -164,7 +163,7 @@ export default async function Dashboard() {
           </Panel>
           <Panel title="Alertas">
             {alerts.length === 0 ? (
-              <p className="app-muted">Sin alertas pendientes. Le avisaremos de lotes por vencer, stock bajo y vacunas.</p>
+              <p className="app-muted">Sin alertas pendientes. Le avisaremos de lotes por vencer y stock bajo{vet ? ", y de vacunas" : ""}.</p>
             ) : (
               <ul className="app-alerts">
                 {alerts.map((a) => {

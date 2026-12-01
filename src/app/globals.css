@@ -263,7 +263,8 @@ a.app-stat:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(15, 2
 .pos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .pos-card { display: flex; flex-direction: column; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; box-shadow: var(--a-shadow); overflow: hidden; transition: border-color .12s, transform .12s; }
 .pos-card:hover { border-color: #c9d7f5; transform: translateY(-1px); }
-.pos-card.muted { opacity: .62; }
+/* Se atenúa lo que no se puede vender, no el botón de alternativas */
+.pos-card.muted .pos-card-main, .pos-card.muted .pos-pack { opacity: .62; }
 .pos-card-main { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; padding: 14px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .pos-card-main:disabled { cursor: not-allowed; }
 .pos-card-main:focus-visible, .pos-pack:focus-visible { outline: 2px solid var(--a-blue); outline-offset: -2px; }
@@ -282,7 +283,7 @@ a.app-stat:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(15, 2
 .pos-lines { flex: 1; overflow-y: auto; padding: 4px 18px; min-height: 80px; }
 .pos-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid #eef1f6; }
 .pos-line-info { display: flex; flex-direction: column; min-width: 0; }
-.pos-line-info strong { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pos-line-info strong { font-size: 13.5px; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pos-line-info span { font-size: 12px; color: var(--a-muted); }
 .pos-line-total { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 72px; text-align: right; }
 .pos-qty { display: flex; align-items: center; border: 1px solid var(--a-line); border-radius: 10px; overflow: hidden; }
@@ -692,6 +693,21 @@ a.app-stat:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(15, 2
 .inv-incomplete-note p { margin: 4px 0 0; font-size: 13px; }
 .inv-critical-btn { color: #b42318; border-color: #f3b4ae; background: #fde9e8; font-weight: 600; }
 .pos-lot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; color: var(--a-muted); }
-.pos-lot label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-.pos-lot select { min-width: 0; max-width: 100%; padding: 4px 6px; font: inherit; color: var(--a-text); border: 1px solid var(--a-line); border-radius: 8px; background: #fff; }
+.pos-lot label { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; min-width: 0; }
+.pos-lot select { flex: 1; min-width: 0; width: 100%; padding: 4px 6px; font: inherit; color: var(--a-text); border: 1px solid var(--a-line); border-radius: 8px; background: #fff; }
 .pos-lot-note { color: #7a4800; }
+.pos-catalog .pos-subs { margin: 0 0 12px; max-height: 52vh; overflow-y: auto; flex: none; }
+.pos-subs-head .app-pill { margin-left: 8px; }
+.pos-sub-title { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #1b3a6b; }
+.pos-sub-title.warn { color: #7a4800; }
+.pos-sub-price { font-weight: 700; color: var(--a-text); }
+.pos-sub-dose { font-weight: 600; color: #7a4800; }
+.pos-sub-empty { margin: 8px 0 0; color: var(--a-muted); }
+.pos-alt { border: 0; border-top: 1px solid var(--a-line); background: #fff; color: var(--a-blue); font: inherit; font-size: 12.5px; font-weight: 600; padding: 9px 14px; text-align: left; cursor: pointer; }
+.pos-alt:hover { background: #f3f8ff; }
+.pos-alt.strong { background: var(--a-blue); color: #fff; }
+.pos-alt:focus-visible { outline: 2px solid var(--a-blue); outline-offset: -2px; }
+.doc-legend { margin: 0 0 12px; font-size: 13.5px; }
+/* Etiqueta y explicación apiladas: en la vista de tarjetas del celular quedaban lado a lado y deformaban la etiqueta */
+.doc-status { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+@media (max-width: 760px) { .doc-status { align-items: flex-end; text-align: right; } }

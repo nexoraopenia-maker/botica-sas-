@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { sunatStatus } from "@/lib/sunat/status";
 import { sendToSunatAction } from "./actions";
 
-const LABEL: Record<string, string> = { ACEPTADO: "Aceptado", ACEPTADO_CON_OBS: "Aceptado con observaciones", RECHAZADO: "Rechazado", ERROR_REINTENTABLE: "Pendiente de reintento" };
 
 /** Envío manual a SUNAT de un comprobante pendiente (respaldo del envío automático al cobrar). */
 export function SendToSunatButton({ documentId }: { documentId: string }) {
@@ -20,7 +20,7 @@ export function SendToSunatButton({ documentId }: { documentId: string }) {
           if (!res.ok) setMsg({ tone: "red", text: res.error.message });
           else {
             const tone = res.data.status.startsWith("ACEPTADO") ? "green" : res.data.status === "RECHAZADO" ? "red" : "amber";
-            setMsg({ tone, text: `${LABEL[res.data.status] ?? res.data.status}${res.data.description ? `: ${res.data.description}` : ""}` });
+            setMsg({ tone, text: `${sunatStatus(res.data.status).label}${res.data.description ? `: ${res.data.description}` : ""}` });
           }
           router.refresh();
         })}>

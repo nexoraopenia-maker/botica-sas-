@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma, withTenant, type TenantDbContext } from "@/lib/db";
 
 export interface InventoryRow {
-  id: string; sku: string; name: string; dci: string | null; category_id: string | null; kind: string | null; sale_price: string; units_per_package: number; units_per_blister: number;
+  id: string; sku: string; name: string; dci: string | null; concentration: string | null; category_id: string | null; kind: string | null; sale_price: string; units_per_package: number; units_per_blister: number;
   min_stock: string; is_controlled: boolean; controlled_list: string | null; book_balance: string | null; total_stock: string; withdrawal: number | null; available: string; expired: string; nearest_expiry: Date | null; batches: number;
 }
 
@@ -16,7 +16,7 @@ export async function loadInventoryList(ctx: TenantDbContext, opts: { pharmacy: 
   const { pharmacy, onlyIncomplete } = opts;
   const incompleteSql = Prisma.sql`(p.category_id IS NULL OR (${pharmacy}::boolean AND p.dci IS NOT NULL AND p.pharmaceutical_kind IS NULL))`;
   const [rows, [gaps]] = await withTenant(ctx, async (tx) => Promise.all([tx.$queryRaw<InventoryRow[]>`
-    SELECT p.id, p.sku, p.name, p.dci, p.category_id, p.pharmaceutical_kind::text AS kind, p.sale_price::text, p.units_per_package, p.units_per_blister, p.min_stock::text, p.is_controlled, p.controlled_list,
+    SELECT p.id, p.sku, p.name, p.dci, p.concentration, p.category_id, p.pharmaceutical_kind::text AS kind, p.sale_price::text, p.units_per_package, p.units_per_blister, p.min_stock::text, p.is_controlled, p.controlled_list,
            CASE WHEN p.is_controlled THEN (
              SELECT sum(x.balance)::text FROM (
                SELECT DISTINCT ON (l.branch_id) l.balance FROM controlled_substance_log l WHERE l.product_id = p.id ORDER BY l.branch_id, l.id DESC

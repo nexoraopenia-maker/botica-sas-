@@ -13,7 +13,7 @@ export default async function WhatsappPage() {
   const status = await getWhatsappStatus(ctx.tenantId, bridgeConfigured());
   return (
     <>
-      <PageHeader title="WhatsApp" subtitle="Conexión y recordatorios automáticos de vacunas y caducidad de stock"
+      <PageHeader title="WhatsApp" subtitle="Conexión y recordatorios automáticos de vacunas y de lotes por vencer"
         actions={<Link href="/app/settings" className="app-btn">Volver a Configuración</Link>} />
       {!ctx.modules.has("WHATSAPP") && (
         <p className="set-msg bad" role="status" style={{ marginBottom: 16 }}>

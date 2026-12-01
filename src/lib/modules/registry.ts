@@ -22,7 +22,7 @@ export const NAV: readonly NavItem[] = [
   { href: "/app/documents", label: "Comprobantes", module: "CORE", permission: "documents.read", group: "Operación", icon: "receipt" },
   { href: "/app/customers", label: "Clientes", module: "CORE", permission: "customers.manage", group: "Operación", icon: "users" },
   { href: "/app/inventory", label: "Productos y stock", module: "CORE", permission: "inventory.read", group: "Inventario", icon: "box" },
-  { href: "/app/inventory/expiry", label: "Caducidad", module: "CORE", permission: "inventory.read", group: "Inventario", icon: "clock" },
+  { href: "/app/inventory/expiry", label: "Vencimientos", module: "CORE", permission: "inventory.read", group: "Inventario", icon: "clock" },
   { href: "/app/purchases", label: "Compras", module: "CORE", permission: "purchases.manage", group: "Inventario", icon: "truck" },
   { href: "/app/purchases/ai", label: "Cargar factura (IA)", module: "AI_INVENTORY", permission: "purchases.ai_ingest", group: "Inventario", icon: "sparkles" },
   { href: "/app/vet/pets", label: "Pacientes", module: "VETERINARY", permission: "vet.records", group: "Clínica veterinaria", icon: "paw" },
@@ -82,8 +82,8 @@ export interface QuickAction {
 export const QUICK_ACTIONS: Partial<Record<BusinessLine, readonly QuickAction[]>> = {
   PHARMACY: [
     { href: "/app/pharmacy/prescriptions?nueva=controlada", label: "Validar receta controlada", description: "Registra la receta especial y al prescriptor", icon: "rx", module: "PHARMACY", permission: "pharmacy.dispense_rx" },
-    { href: "/app/inventory/expiry", label: "Alertas de caducidad", description: "Lotes vencidos y por vencer", icon: "clock", module: "CORE", permission: "inventory.read" },
-    { href: "/app/pos?otc=1", label: "Venta rápida OTC", description: "Solo productos de venta libre", icon: "cart", module: "CORE", permission: "pos.sell" },
+    { href: "/app/inventory/expiry", label: "Alertas de vencimiento", description: "Lotes vencidos y por vencer", icon: "clock", module: "CORE", permission: "inventory.read" },
+    { href: "/app/pos?otc=1", label: "Venta libre rápida", description: "Solo productos que no requieren receta", icon: "cart", module: "CORE", permission: "pos.sell" },
   ],
   VETERINARY: [
     { href: "/app/vet/records/new", label: "Nueva historia clínica", description: "Atención de un paciente nuevo o registrado", icon: "book", module: "VETERINARY", permission: "vet.records" },

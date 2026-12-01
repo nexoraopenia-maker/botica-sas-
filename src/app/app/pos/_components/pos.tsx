@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createSaleAction, walletBalanceAction } from "@/app/app/pos/actions";
 import { expiryWarning, isSellableLot, lotStatus, olderLotThan, suggestLot, type LotInfo } from "@/lib/inventory/expiry-rules";
-import { findSubstitutes, matchesSearch } from "@/lib/pharmacy/substitutes";
+import { countAlternatives, findAlternatives, isOutOfStock, matchesSearch, outOfStockSearchTarget } from "@/lib/pharmacy/substitutes";
+import { AlternativesPanel } from "./alternatives-panel";
 import { categoryOptions, inCategory, NO_CATEGORY } from "@/lib/inventory/pos-categories";
 import { ICBPER_PER_BAG } from "@/lib/sunat/rates";
 import type { PosProduct } from "@/lib/inventory/pos-catalog";
@@ -110,8 +111,10 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [walletUse, setWalletUse] = useState("");
   const [rxFor, setRxFor] = useState<{ product: PosProduct; unit: SaleUnit } | null>(null);
-  /** Medicamento de marca recién agregado: se le sugieren genéricos y sustitutos */
+  /** Medicamento cuyas alternativas se están mostrando */
   const [subsFor, setSubsFor] = useState<string | null>(null);
+  /** Sugerencia automática por búsqueda que el cajero cerró */
+  const [dismissedSubs, setDismissedSubs] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -141,6 +144,8 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
     return q ? inCat.filter((p) => matchesSearch(p, q)) : inCat;
   }, [pool, query, activeCategory]);
 
+  const altCounts = useMemo(() => countAlternatives(pool), [pool]);
+
   const available = (p: PosProduct) => Number(p.available);
   const inCartBase = (productId: string, except?: string) =>
     cart.filter((l) => l.product.id === productId && l.key !== except).reduce((a, l) => a + baseQty(l), 0);
@@ -158,7 +163,9 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
     }
     const step = factor(p, unit);
     if (p.tracksBatches && !p.isService && inCartBase(p.id) + step > available(p)) {
-      flash(`Sin stock suficiente de ${p.name}`, "bad");
+      const hasAlternatives = altCounts.has(p.id);
+      if (hasAlternatives) setSubsFor(p.id);
+      flash(`Sin stock suficiente de ${p.name}${hasAlternatives ? ": vea las alternativas" : ""}`, "bad");
       return;
     }
     setCart((prev) => {
@@ -167,14 +174,16 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
       return [...prev, { key: `${p.id}:${unit}`, product: p, unit, qty: 1, prescriptionId: rx }];
     });
     flash(`+1 ${unit === "UNIT" ? "" : `${unitLabel(p, unit)} · `}${p.name}`);
-    if (p.dci && p.pharmaceuticalKind !== "GENERIC") setSubsFor(p.id);
+    // Al agregar un medicamento de marca se ofrecen sus equivalentes; al agregar otro, la sugerencia anterior ya se resolvió
+    setSubsFor(p.pharmaceuticalKind !== "GENERIC" && findAlternatives(p, pool).equivalents.length > 0 ? p.id : null);
   }
 
   /** Reemplaza el medicamento del carrito por un equivalente, con la misma cantidad y presentación si existe. */
   function swap(from: PosProduct, to: PosProduct) {
     const line = cart.find((l) => l.product.id === from.id);
-    if (!line) return;
     setSubsFor(null);
+    setDismissedSubs(from.id);
+    if (!line) return add(to);
     if (to.requiresRx) {
       // La receta validada es del producto original: el sustituto pide la suya
       setCart((prev) => prev.filter((l) => l.key !== line.key));
@@ -280,8 +289,11 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
   }, [custDoc, docType, loyaltyEnabled]);
   const bagProduct = products.find((p) => p.icbper && !p.isService);
   const bagLine = bagProduct ? cart.find((l) => l.product.id === bagProduct.id && l.unit === "UNIT") : undefined;
-  const subsProduct = subsFor ? cart.find((l) => l.product.id === subsFor)?.product : undefined;
-  const substitutes = subsProduct ? findSubstitutes(subsProduct, otcOnly ? products.filter((p) => !p.requiresRx) : products) : [];
+  // Alternativas: las que pidió el cajero (o el medicamento recién agregado) y, si no, las de una búsqueda sin stock
+  const searchTarget = outOfStockSearchTarget(results, query);
+  const subsProduct = (subsFor ? products.find((p) => p.id === subsFor) : undefined)
+    ?? (searchTarget && searchTarget.id !== dismissedSubs ? searchTarget : undefined);
+  const alternatives = subsProduct ? findAlternatives(subsProduct, pool) : null;
   const withdrawalLines = [...new Map(cart.filter((l) => l.product.withdrawalDays).map((l) => [l.product.id, l.product])).values()];
 
   function resetSale() {
@@ -294,6 +306,7 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
     setWalletBalance(null);
     setWalletUse("");
     setSubsFor(null);
+    setDismissedSubs(null);
     setError(null);
     setReceipt(null);
     setSheet(false);
@@ -394,12 +407,12 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
                   <label>
                     <span>Lote</span>
                     <select value={l.lotId ?? ""} onChange={(e) => setLot(l, e.target.value)} aria-label={`Lote de ${l.product.name}`}>
-                      <option value="">{lot ? `Automático (FEFO): ${lot.code}${lot.expiry ? ` · vence ${lot.expiry}` : ""}` : "Sin lote vendible"}</option>
+                      <option value="">{lot ? `Vence primero: ${lot.code}${lot.expiry ? ` · ${lot.expiry}` : ""}` : "Sin lote vendible"}</option>
                       {l.product.lots.map((x) => {
                         const status = lotStatus(x, today);
                         return (
                           <option key={x.id} value={x.id} disabled={!isSellableLot(x, today)}>
-                            {x.code} · {x.expiry ? `vence ${x.expiry}` : "sin vencimiento"} · stock {x.stock}
+                            {x.code} · {x.expiry ? `vence ${x.expiry}` : "sin vencimiento"} · stock {Number(x.stock)}
                             {status === "expired" ? " · VENCIDO (bloqueado)" : status === "quarantined" ? " · en cuarentena (bloqueado)" : ""}
                           </option>
                         );
@@ -407,8 +420,8 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
                     </select>
                   </label>
                   {warn && <span className="app-pill amber">{warn.label}</span>}
-                  {older && <span className="pos-lot-note">Hay un lote más antiguo ({older.code}, vence {older.expiry}): FEFO recomienda venderlo primero.</span>}
-                  {lot && l.lotId && baseQty(l) > Number(lot.stock) && <span className="pos-lot-note">El lote tiene {lot.stock}: el resto sale del siguiente lote.</span>}
+                  {older && <span className="pos-lot-note">El lote {older.code} vence antes ({older.expiry}): conviene venderlo primero.</span>}
+                  {lot && l.lotId && baseQty(l) > Number(lot.stock) && <span className="pos-lot-note">El lote tiene {Number(lot.stock)}: el resto sale del siguiente lote.</span>}
                 </div>
               );
             })()}
@@ -416,29 +429,6 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
           </div>
         ))}
       </div>
-
-      {subsProduct && substitutes.length > 0 && (
-        <div className="pos-subs" role="region" aria-label={`Genéricos y sustitutos de ${subsProduct.name}`}>
-          <div className="pos-subs-head">
-            <div><strong>Genéricos y sustitutos</strong><small>Mismo principio activo, concentración y forma que {subsProduct.name}</small></div>
-            <button type="button" className="pos-link" onClick={() => setSubsFor(null)} aria-label="Ocultar sugerencias">Ocultar</button>
-          </div>
-          {substitutes.map(({ product: s, saving }) => (
-            <div key={s.id} className="pos-sub">
-              <div className="pos-sub-info">
-                <strong>{s.name}</strong>
-                <span>
-                  {s.pharmaceuticalKind === "GENERIC" && <span className="app-pill green">Genérico</span>}
-                  {s.laboratory && <span>{s.laboratory}</span>}
-                  <span>{money(Number(s.salePrice))}</span>
-                  {saving > 0 && <span className="pos-sub-save">Ahorra {money(saving)} c/u</span>}
-                </span>
-              </div>
-              <button type="button" className="app-btn" onClick={() => swap(subsProduct, s)}>Cambiar</button>
-            </div>
-          ))}
-        </div>
-      )}
 
       {expiringLines.length > 0 && (
         <div className="pos-callout amber" role="status">
@@ -578,11 +568,17 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
           <button type="button" className="app-btn" onClick={() => setClosing(true)}>Cierre de caja</button>
         </div>
 
+        {subsProduct && alternatives && (
+          <AlternativesPanel product={subsProduct} alternatives={alternatives} inCart={cart.some((l) => l.product.id === subsProduct.id)} canDispense={canDispenseRx}
+            onSwap={(to) => swap(subsProduct, to)} onAdd={(to) => { setSubsFor(null); setDismissedSubs(subsProduct.id); add(to); }}
+            onClose={() => { setSubsFor(null); setDismissedSubs(subsProduct.id); }} />
+        )}
+
         <div className="pos-grid">
           {results.length === 0 && <p className="pos-empty">{query ? `Sin resultados para «${query}»${activeCategory !== null ? " en esta categoría" : ""}.` : "No hay productos en esta categoría."}</p>}
           {results.map((p) => {
             const stock = available(p);
-            const out = p.tracksBatches && !p.isService && stock <= 0;
+            const out = isOutOfStock(p);
             const expiredOnly = out && Number(p.expiredStock) > 0;
             const warn = out ? null : expiryWarning(p.nearestExpiry, today);
             return (
@@ -598,10 +594,16 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
                     {expiredOnly ? <span className="app-pill red">Lote vencido: no se vende</span> : out ? <span className="app-pill red">Agotado</span> : p.isService ? <span className="app-pill gray">Servicio</span>
                       : <span className={`app-pill ${stock < 10 ? "amber" : "green"}`}>Stock {stock}</span>}
                     {p.isControlled ? <span className="app-pill red">Controlado</span> : p.requiresRx && <span className="app-pill red">Receta</span>}
+                    {p.dci && p.pharmaceuticalKind && <span className="app-pill gray">{p.pharmaceuticalKind === "GENERIC" ? "Genérico" : "Marca"}</span>}
                     {!!p.withdrawalDays && <span className="app-pill red">Retiro {p.withdrawalDays} d</span>}
                     {warn && <span className="app-pill amber">{warn.label}</span>}
                   </span>
                 </button>
+                {altCounts.has(p.id) && (
+                  <button type="button" className={`pos-alt${out ? " strong" : ""}`} onClick={() => setSubsFor(p.id)} aria-label={`Ver alternativas de ${p.name}`}>
+                    {out ? "Agotado: ver alternativas" : "Alternativas"} ({altCounts.get(p.id)})
+                  </button>
+                )}
                 {!out && presentations(p).filter((u) => u !== "UNIT" && factor(p, u) <= stock).map((u) => (
                   <button key={u} type="button" className="pos-pack" onClick={() => add(p, u)}>
                     + {unitLabel(p, u)} · {money(unitPrice(p, u))}
@@ -632,7 +634,7 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
       {rxFor && (
         <div className="pos-overlay" role="dialog" aria-modal="true" aria-labelledby="rx-title">
           <div className="pos-modal">
-            <h2 id="rx-title">{rxFor.product.isControlled ? "Producto controlado: datos del médico" : "Este producto requiere receta"}</h2>
+            <h2 id="rx-title">{rxFor.product.isControlled ? "Producto controlado: datos de la receta" : "Este producto requiere receta"}</h2>
             <p className="app-muted">{rxFor.product.name}{rxFor.product.isControlled ? " · psicotrópico o estupefaciente: se registra en el libro de controlados." : ""}</p>
             <PrescriptionForm
               branchId={branchId}
@@ -663,7 +665,7 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
               </p>
             )}
             {receipt.warnings.map((w) => <p key={w} className="pos-warning">{w}</p>)}
-            <p className="pos-receipt-note">El comprobante se envía a SUNAT automáticamente; su estado aparece en Comprobantes.</p>
+            <p className="pos-receipt-note">Comprobante emitido. Se está enviando a SUNAT: en Comprobantes verá «Aceptado por SUNAT» cuando lo confirme.</p>
             <button type="button" className="pos-pay" onClick={resetSale} autoFocus>Nueva venta</button>
           </div>
         </div>

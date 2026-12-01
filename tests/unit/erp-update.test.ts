@@ -62,14 +62,14 @@ describe("panel adaptado al rubro", () => {
   const all = new Set(["CORE", "VETERINARY", "AGRO", "PHARMACY"] as const);
   const yes = () => true;
   it.each([
-    ["PHARMACY", ["Validar receta controlada", "Alertas de caducidad", "Venta rápida OTC"]],
+    ["PHARMACY", ["Validar receta controlada", "Alertas de vencimiento", "Venta libre rápida"]],
     ["VETERINARY", ["Nueva historia clínica", "Generar cartilla QR", "Pacientes de hoy"]],
     ["AGROVET", ["Calculadora de retiro", "Control SENASA"]],
   ] as const)("%s muestra sus accesos", (line, labels) => {
     expect(quickActionsFor([line], all, yes).map((a) => a.label)).toEqual(labels);
   });
   it("no ofrece acciones de un módulo inactivo ni sin permiso", () => {
-    expect(quickActionsFor(["PHARMACY"], new Set(["CORE"] as const), yes).map((a) => a.label)).toEqual(["Alertas de caducidad", "Venta rápida OTC"]);
+    expect(quickActionsFor(["PHARMACY"], new Set(["CORE"] as const), yes).map((a) => a.label)).toEqual(["Alertas de vencimiento", "Venta libre rápida"]);
     const cashier = SYSTEM_ROLES.cashier!.permissions as readonly string[];
     expect(quickActionsFor(["PHARMACY"], all, (p) => hasPermission(cashier, p)).map((a) => a.label)).not.toContain("Validar receta controlada");
   });

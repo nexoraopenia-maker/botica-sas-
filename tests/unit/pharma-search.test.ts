@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findSubstitutes, matchesSearch, type PharmaProduct } from "@/lib/pharmacy/substitutes";
+import { countAlternatives, findAlternatives, findSubstitutes, isOutOfStock, matchesSearch, outOfStockSearchTarget, type PharmaProduct } from "@/lib/pharmacy/substitutes";
 import { computeLine, computeTotals } from "@/lib/sunat/totals";
 
 const base: PharmaProduct = {
@@ -55,6 +55,49 @@ describe("genéricos y sustitutos", () => {
   it("genéricos antes que marcas, aunque la marca sea más barata", () => {
     const marca = p({ ...panadol, id: "6", name: "Otra marca", salePrice: "0.10" });
     expect(findSubstitutes(panadol, [marca, generico]).map((s) => s.product.id)).toEqual(["2", "6"]);
+  });
+});
+
+describe("alternativas en el mostrador", () => {
+  const jarabe = p({ id: "7", name: "Paracetamol jarabe", dci: "Paracetamol", concentration: "120 mg/5 ml", pharmaceuticalForm: "Jarabe", pharmaceuticalKind: "GENERIC", salePrice: "5.00" });
+  const sinDatos = p({ id: "8", name: "Paracetamol sin datos", dci: "Paracetamol", pharmaceuticalKind: "GENERIC", salePrice: "0.10" });
+  const catalogo = [panadol, generico, otro, agotado, jarabe, sinDatos, ibuprofeno];
+
+  it("separa los equivalentes de los de otra concentración o forma, sin agotados ni otros principios activos", () => {
+    const r = findAlternatives(panadol, catalogo);
+    expect(r.equivalents.map((s) => s.product.id)).toEqual(["2"]);
+    expect(r.sameIngredient.map((s) => s.product.id).sort()).toEqual(["3", "7", "8"]);
+  });
+  it("no anuncia ahorro entre dosis o formas distintas", () => {
+    expect(findAlternatives(panadol, catalogo).sameIngredient.every((s) => s.saving === 0)).toBe(true);
+  });
+  it("sin concentración o forma registradas nunca es equivalente, aunque a ambos les falte", () => {
+    const otroSinDatos = p({ ...sinDatos, id: "9" });
+    expect(findAlternatives(sinDatos, [otroSinDatos, panadol]).equivalents).toEqual([]);
+    expect(findAlternatives(sinDatos, [otroSinDatos]).sameIngredient.map((s) => s.product.id)).toEqual(["9"]);
+    expect(findAlternatives(panadol, [p({ ...generico, pharmaceuticalForm: null })]).equivalents).toEqual([]);
+  });
+  it("un genérico también ofrece alternativas, incluida la marca", () => {
+    expect(findAlternatives(generico, [panadol]).equivalents.map((s) => [s.product.id, s.saving])).toEqual([["1", -1.2]]);
+  });
+  it("agotado es sin stock vendible; un servicio o sin control de lotes nunca se agota", () => {
+    expect(isOutOfStock(agotado)).toBe(true);
+    expect(isOutOfStock(panadol)).toBe(false);
+    expect(isOutOfStock({ ...agotado, isService: true })).toBe(false);
+    expect(isOutOfStock({ ...agotado, tracksBatches: false })).toBe(false);
+  });
+  it("cuenta las alternativas con stock de cada producto, también para el agotado", () => {
+    const n = countAlternatives(catalogo);
+    expect(n.get("4")).toBe(5); // el agotado ve a los otros cinco de paracetamol con stock
+    expect(n.get("1")).toBe(4); // no se cuenta a sí mismo ni al agotado
+    expect(n.has("5")).toBe(false); // ibuprofeno está solo
+  });
+  it("sugiere solo al buscar y cuando todo lo encontrado está agotado", () => {
+    expect(outOfStockSearchTarget([agotado], "genfar")?.id).toBe("4");
+    expect(outOfStockSearchTarget([agotado, panadol], "para")).toBeNull(); // hay algo que vender
+    expect(outOfStockSearchTarget([agotado], "  ")).toBeNull();
+    expect(outOfStockSearchTarget([], "x")).toBeNull();
+    expect(outOfStockSearchTarget([{ ...agotado, dci: null }], "genfar")).toBeNull();
   });
 });
 

@@ -113,7 +113,7 @@ export function WhatsappSettings({ status }: { status: WhatsappStatus }) {
 
           <div className="set-form" style={{ paddingTop: 0 }}>
             <label className="set-field"><span>Días de anticipación</span><input inputMode="numeric" maxLength={2} value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} /></label>
-            <label className="set-field"><span>Teléfono para alertas de caducidad</span><input inputMode="tel" value={alertPhone} onChange={(e) => setAlertPhone(e.target.value)} placeholder="Si lo deja vacío, se usa el del negocio" /></label>
+            <label className="set-field"><span>Teléfono para alertas de vencimiento</span><input inputMode="tel" value={alertPhone} onChange={(e) => setAlertPhone(e.target.value)} placeholder="Si lo deja vacío, se usa el del negocio" /></label>
             <label className="set-check wide"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Enviar recordatorios automáticos por WhatsApp</label>
           </div>
           {msg && <p className={`set-msg ${msg.tone}`} role={msg.tone === "bad" ? "alert" : "status"} style={{ margin: "0 20px 14px" }}>{msg.text}</p>}
