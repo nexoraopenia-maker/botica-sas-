@@ -76,7 +76,8 @@ async function main() {
         series: series.find((x) => x.doc_type === s.docType)!.series,
         customer: s.customer ?? ANON,
         items,
-        payments: [{ method: s.method, amount: total.toFixed(2) }],
+        // Yape y Plin exigen número de operación: uno ficticio y distinto en cada venta de demostración
+        payments: [{ method: s.method, amount: total.toFixed(2), ...(s.method === "YAPE" || s.method === "PLIN" ? { reference: `DEMO${randomUUID().replaceAll("-", "").slice(0, 10)}` } : {}) }],
       }, { canOverridePrice: true, canDispenseRx: false, pharmacyEnabled: true }),
     );
     created.push(res.documentId);

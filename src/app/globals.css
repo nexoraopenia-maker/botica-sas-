@@ -696,6 +696,16 @@ a.app-stat:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(15, 2
 .pos-lot label { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; min-width: 0; }
 .pos-lot select { flex: 1; min-width: 0; width: 100%; padding: 4px 6px; font: inherit; color: var(--a-text); border: 1px solid var(--a-line); border-radius: 8px; background: #fff; }
 .pos-lot-note { color: #7a4800; }
+.pos-ref { display: grid; gap: 4px; }
+.pos-ref input { padding: 10px 12px; font: inherit; border: 1px solid var(--a-line); border-radius: 10px; }
+.pos-ref small { font-size: 12px; color: var(--a-muted); }
+.closure-modal { max-height: 92vh; overflow-y: auto; }
+.closure-sub { margin: 16px 0 8px; font-size: 15px; }
+.closure-bills { margin: 12px 0; display: grid; gap: 10px; }
+.closure-bills input { width: 90px; padding: 7px 8px; font: inherit; text-align: right; border: 1px solid var(--a-line); border-radius: 8px; }
+.closure-table input[readonly] { background: #f3f6fb; }
+.closure-ops { margin: 12px 0; }
+.closure-ops summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .pos-catalog .pos-subs { margin: 0 0 12px; max-height: 52vh; overflow-y: auto; flex: none; }
 .pos-subs-head .app-pill { margin-left: 8px; }
 .pos-sub-title { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #1b3a6b; }

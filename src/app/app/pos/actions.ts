@@ -6,8 +6,7 @@ import { requireTenant } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { createSale, type CreateSaleInput, type SaleResult } from "@/lib/inventory/pos";
 import { searchProducts, type SearchResult } from "@/lib/pharmacy/search";
-import { closeCash, getCashSummary, type CashSummary, type closeCashSchema } from "@/lib/pos/cash-closure";
-import type { ClosureResult } from "@/lib/pos/cash-closure-calc";
+import { closeCash, getCashSummary, type CashSummary, type CloseCashResult, type closeCashSchema } from "@/lib/pos/cash-closure";
 import type { z } from "zod";
 import { walletBalance } from "@/lib/loyalty/wallet";
 import { ok, toActionError, type ActionResult } from "@/lib/result";
@@ -55,7 +54,7 @@ export async function cashSummaryAction(branchId: string): Promise<ActionResult<
   }
 }
 
-export async function closeCashAction(input: z.input<typeof closeCashSchema>): Promise<ActionResult<ClosureResult & { closureId: string; replayed: boolean }>> {
+export async function closeCashAction(input: z.input<typeof closeCashSchema>): Promise<ActionResult<CloseCashResult>> {
   try {
     const ctx = await requireTenant({ permission: "pos.sell", mutation: true, branchId: input.branchId });
     return ok(await closeCash({ tenantId: ctx.tenantId, userId: ctx.userId }, input));

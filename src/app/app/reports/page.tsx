@@ -25,6 +25,7 @@ function ReportTabs({ ple }: { ple: boolean }) {
       <Link href="/app/reports" role="tab" aria-selected={!ple} className={ple ? "" : "on"}>Ventas e inventario</Link>
       <Link href="/app/reports?tab=ple" role="tab" aria-selected={ple} className={ple ? "on" : ""}>Libros Electrónicos (PLE)</Link>
       <Link href="/app/reports/commissions" role="tab" aria-selected={false}>Comisiones</Link>
+      <Link href="/app/reports/cash" role="tab" aria-selected={false}>Cierres de caja</Link>
     </div>
   );
 }

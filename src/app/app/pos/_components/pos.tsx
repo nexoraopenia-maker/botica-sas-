@@ -8,6 +8,7 @@ import { countAlternatives, findAlternatives, isOutOfStock, matchesSearch, outOf
 import { AlternativesPanel } from "./alternatives-panel";
 import { categoryOptions, inCategory, NO_CATEGORY } from "@/lib/inventory/pos-categories";
 import { ICBPER_PER_BAG } from "@/lib/sunat/rates";
+import { referenceLabel, referenceProblem, requiresReference } from "@/lib/pos/payment-reference";
 import type { PosProduct } from "@/lib/inventory/pos-catalog";
 import { Icon } from "@/app/app/_components/icons";
 import { CameraScanner } from "./camera-scanner";
@@ -101,6 +102,8 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
   const [custAddress, setCustAddress] = useState("");
   const [method, setMethod] = useState<Method>("EFECTIVO");
   const [received, setReceived] = useState("");
+  /** Número de operación de Yape o Plin */
+  const [reference, setReference] = useState("");
   const [toast, setToast] = useState<{ text: string; tone: "ok" | "bad" } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -302,6 +305,7 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
     setCustName("");
     setCustAddress("");
     setReceived("");
+    setReference("");
     setMethod("EFECTIVO");
     setWalletBalance(null);
     setWalletUse("");
@@ -323,6 +327,8 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
     if (docType === "BOLETA" && custDoc && !/^\d{8}$/.test(custDoc)) return setError("El DNI debe tener 8 dígitos.");
     if (needsId && !custDoc) return setError("Boletas mayores a S/ 700 requieren el DNI del cliente.");
     if (change !== null && change < 0) return setError("El monto recibido es menor al total.");
+    const refProblem = toPay > 0 ? referenceProblem(method, reference) : null;
+    if (refProblem) return setError(refProblem);
 
     const customer =
       docType === "FACTURA"
@@ -342,7 +348,7 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
         sellerId,
         payments: [
           ...(walletAmount > 0 ? [{ method: "MONEDERO" as const, amount: walletAmount.toFixed(2) }] : []),
-          ...(toPay > 0 ? [{ method, amount: toPay.toFixed(2) }] : []),
+          ...(toPay > 0 ? [{ method, amount: toPay.toFixed(2), ...(requiresReference(method) ? { reference } : {}) }] : []),
         ],
         paymentTerms: "Contado" as const,
       };
@@ -495,9 +501,16 @@ export function Pos({ products, branchId, branchName, series, otcOnly = false, c
         <div className="pos-methods" role="radiogroup" aria-label="Medio de pago">
           {METHODS.map((m) => (
             <button key={m.key} type="button" role="radio" aria-checked={method === m.key} className={method === m.key ? "on" : ""}
-              onClick={() => setMethod(m.key)}>{m.label}</button>
+              onClick={() => { setMethod(m.key); setReference(""); }}>{m.label}</button>
           ))}
         </div>
+        {requiresReference(method) && toPay > 0 && (
+          <div className="pos-ref">
+            <input value={reference} maxLength={40} autoComplete="off" onChange={(e) => setReference(e.target.value)}
+              placeholder={`N.º de operación de ${referenceLabel(method)} *`} aria-label={`Número de operación de ${referenceLabel(method)}`} aria-required />
+            <small>Confirme en la app que el pago llegó. Cada número de operación se acepta una sola vez.</small>
+          </div>
+        )}
         {method === "EFECTIVO" && (
           <div className="pos-cash">
             <input inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder="Monto recibido" aria-label="Monto recibido" />

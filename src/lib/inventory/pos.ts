@@ -7,6 +7,7 @@ import { DomainError } from "@/lib/result";
 import { limaNow } from "@/lib/time";
 import { IGV_AFFECTATIONS, type IgvAffectation } from "@/lib/sunat/catalogs";
 import { computeLine, computeTotals, type LineTotals } from "@/lib/sunat/totals";
+import { normalizeReference, referenceLabel, referenceProblem, requiresReference } from "@/lib/pos/payment-reference";
 import { validateDocumentRules } from "@/lib/sunat/validation";
 import { resolveSaleUnit } from "@/lib/pharmacy/fractioning";
 import { applySaleWallet, type SaleWalletResult } from "@/lib/loyalty/wallet";
@@ -122,6 +123,12 @@ interface FefoAllocation {
 export async function createSale(ctx: TenantDbContext, rawInput: CreateSaleInput, caps: SellerCapabilities): Promise<SaleResult> {
   const input = createSaleSchema.parse(rawInput);
   const now = limaNow();
+  // Yape y Plin exigen el número de operación: es lo que permite detectar un voucher repetido o inventado
+  for (const p of input.payments) {
+    const problem = referenceProblem(p.method, p.reference);
+    if (problem) throw new DomainError("PAYMENT_REF_REQUIRED", problem);
+  }
+  const digital = input.payments.filter((p) => requiresReference(p.method)).map((p) => ({ method: p.method as "YAPE" | "PLIN", ref: normalizeReference(p.reference) }));
 
   try {
     return await withTenant(ctx, async (tx) => {
@@ -131,6 +138,22 @@ export async function createSale(ctx: TenantDbContext, rawInput: CreateSaleInput
       // 0) Idempotencia
       const existing = await tx.document.findFirst({ where: { idempotency_key: input.idempotencyKey } });
       if (existing) return replay(existing);
+
+      // 0b) Números de operación: ninguno puede repetirse en el negocio. El bloqueo por número hace que dos ventas simultáneas
+      //     con el mismo voucher no pasen las dos; se toman ordenados y antes que cualquier otro bloqueo de la venta.
+      const refKeys = digital.map((d) => `${d.method}:${d.ref}`);
+      if (new Set(refKeys).size !== refKeys.length) throw new DomainError("DUPLICATE_PAYMENT_REF", "El mismo número de operación está ingresado dos veces en esta venta.");
+      for (const k of [...refKeys].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`payref:${ctx.tenantId}:${k}`}, 0))`;
+      for (const d of digital) {
+        // Una venta anulada libera su número: el cliente pagó una sola vez y la venta se vuelve a emitir
+        const [used] = await tx.$queryRaw<{ series: string; number: number; issue_date: Date }[]>`
+          SELECT d.series, d.number, d.issue_date FROM document_payments p JOIN documents d ON d.id = p.document_id
+           WHERE p.method = ${d.method}::"PaymentMethod" AND p.reference = ${d.ref} AND d.doc_type IN ('FACTURA', 'BOLETA')
+             AND d.status <> 'ANULADO' AND d.deleted_at IS NULL LIMIT 1`;
+        if (used) {
+          throw new DomainError("DUPLICATE_PAYMENT_REF", `El número de operación ${d.ref} de ${referenceLabel(d.method)} ya se registró en ${used.series}-${used.number} (${used.issue_date.toISOString().slice(0, 10)}): verifique el voucher.`);
+        }
+      }
 
       // 1) Catálogo (RLS garantiza que solo se vean productos del tenant)
       const productIds = [...new Set(input.items.map((i) => i.productId))];
@@ -296,7 +319,8 @@ export async function createSale(ctx: TenantDbContext, rawInput: CreateSaleInput
       if (input.payments.length) {
         await tx.documentPayment.createMany({
           data: input.payments.map((p) => ({
-            tenant_id: ctx.tenantId, document_id: documentId, method: p.method, amount: round2(p.amount), reference: p.reference ?? null,
+            tenant_id: ctx.tenantId, document_id: documentId, method: p.method, amount: round2(p.amount),
+            reference: requiresReference(p.method) ? normalizeReference(p.reference) : p.reference?.trim() || null,
           })),
         });
       }

@@ -35,6 +35,7 @@ export const NAV: readonly NavItem[] = [
   { href: "/app/pharmacy/controlled", label: "Libro de controlados", module: "PHARMACY", permission: "pharmacy.controlled_log", group: "Farmacia", icon: "book" },
   { href: "/app/reports/digemid", label: "Reportes DIGEMID", module: "PHARMACY", permission: "pharmacy.controlled_log", group: "Farmacia", icon: "chart" },
   { href: "/app/reports", label: "Reportes", module: "CORE", permission: "reports.read", group: "Administración", icon: "chart" },
+  { href: "/app/reports/cash", label: "Cierres de caja", module: "CORE", permission: "reports.read", group: "Administración", icon: "receipt" },
   { href: "/app/reports/commissions", label: "Comisiones", module: "CORE", permission: "reports.read", group: "Administración", icon: "trend" },
   { href: "/app/settings/loyalty", label: "Monedero", module: "CORE", permission: "settings.manage", group: "Administración", icon: "bell" },
   { href: "/app/settings", label: "Configuración", module: "CORE", permission: "settings.manage", group: "Administración", icon: "settings" },

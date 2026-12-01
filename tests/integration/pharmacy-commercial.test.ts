@@ -83,7 +83,7 @@ describe("Módulos de botica (PostgreSQL)", async () => {
   });
 
   it("monedero: acumula, paga, no gasta de más y no se puede alterar", async () => {
-    const first = await sale({}, [{ productId: P, saleUnit: "PACKAGE", quantity: 1 }], [{ method: "YAPE", amount: "80.00" }]);
+    const first = await sale({}, [{ productId: P, saleUnit: "PACKAGE", quantity: 1 }], [{ method: "YAPE", amount: "80.00", reference: "88776655" }]);
     expect(first.wallet?.earned).toBe("8.00");
     const balance = Number(first.wallet!.balance);
 

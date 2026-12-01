@@ -26,7 +26,7 @@ describe("Cierre de caja con devoluciones (PostgreSQL)", async () => {
   const sale = async (qty: number, method = "EFECTIVO", c = ctx) => {
     const r = await createSale(c, {
       idempotencyKey: randomUUID(), branchId: B, docType: "BOLETA", series: "B001", customer: { docType: "NO_DOC", docNumber: "-", name: "CLIENTES VARIOS" },
-      items: [{ productId: P, saleUnit: "UNIT", quantity: qty }], payments: [{ method: method as "EFECTIVO", amount: (qty * 10).toFixed(2) }], paymentTerms: "Contado",
+      items: [{ productId: P, saleUnit: "UNIT", quantity: qty }], payments: [{ method: method as "EFECTIVO", amount: (qty * 10).toFixed(2), ...(method === "YAPE" ? { reference: `OP${randomUUID().slice(0, 8)}` } : {}) }], paymentTerms: "Contado",
     }, caps);
     await db.document.update({ where: { id: r.documentId }, data: { status: "ACEPTADO" } });
     return r.documentId;
